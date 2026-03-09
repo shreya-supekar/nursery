@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebXR Children's Playroom</title>
+
+    <!-- A-Frame stable version -->
+    <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+    
+    <!-- A-Frame Extras (Controls & utilities) -->
+    <script src="https://cdn.jsdelivr.net/npm/aframe-extras@7.0.0/dist/aframe-extras.min.js"></script>
+    
+    <!-- A-Frame Event Set Component (Hover interactions) -->
+    <script src="https://unpkg.com/aframe-event-set-component@5.0.0/dist/aframe-event-set-component.min.js"></script>
+
+    <script>
+        // Custom physics-free grabbable component for seamless VR interaction
+        // Emulates picking up, moving, and releasing objects using the Quest controllers
+        AFRAME.registerComponent('grabbable', {
+            init: function () {
+                this.grabbed = false;
+                this.onTriggerDown = this.onTriggerDown.bind(this);
+                this.onTriggerUp = this.onTriggerUp.bind(this);
+                
+                // laser-controls emit mousedown/mouseup on trigger press/release
+                this.el.addEventListener('mousedown', this.onTriggerDown);
+                this.el.addEventListener('mouseup', this.onTriggerUp);
+            },
+            onTriggerDown: function (evt) {
+                if (this.grabbed) return;
+                const cursorEl = evt.detail && evt.detail.cursorEl;
+                if (!cursorEl) return;
+                this.grabbed = true;
+                this.originalParent = this.el.parentNode;
+                
+                // Attaches the toy to the controller without losing its world transform/position
+                cursorEl.object3D.attach(this.el.object3D);
+            },
+            onTriggerUp: function (evt) {
+                if (!this.grabbed) return;
+                this.grabbed = false;
+                
+                // Return toy to the world scene, preserving its new position
+                if (this.originalParent) {
+                    this.originalParent.object3D.attach(this.el.object3D);
+                }
+            }
+        });
+    </script>
+</head>
+<body>
+    <a-scene xr-mode-ui="enabled: true" renderer="antialias: true; colorManagement: true;">
+        
+        <!-- ================= ASSETS ================= -->
+        <a-assets>
+            <!-- 360 Skybox (Space/Outdoor view) -->
+            <img id="sky-tex" src="https://raw.githubusercontent.com/aframevr/sample-assets/master/assets/images/space.jpg" crossorigin="anonymous">
+            <!-- Procedural Carpet Texture (SVG Data URI) -->
+            <img id="carpet-tex" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiBmaWxsPSIjZTBjZGE5Ii8+PHBhdGggZD0iTTAgMGgzMnYzMkgwek0zMiAzMmgzMnYzMkgzMnoiIGZpbGw9IiNkNGMwOWEiLz48L3N2Zz4=" crossorigin="anonymous">
+            <!-- Procedural Cloud Ceiling Texture (SVG Data URI) -->
+            <img id="cloud-tex" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4Ij48cmVjdCB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCIgZmlsbD0iIzg3Q0VFQiIvPjxjaXJjbGUgY3g9IjMyIiBjeT0iMzIiIHI9IjIwIiBmaWxsPSIjRkZGIiBvcGFjaXR5PSIwLjgiLz48Y2lyY2xlIGN4PSI1MCIgY3k9IjQwIiByPSIyNSIgZmlsbD0iI0ZGRiIgb3BhY2l0eT0iMC44Ii8+PGNpcmNsZSBjeD0iOTAiIGN5PSI5MCIgcj0iMzAiIGZpbGw9IiNGRkYiIG9wYWNpdHk9IjAuNyIvPjwvc3ZnPg==" crossorigin="anonymous">
+        </a-assets>
+
+        <!-- ================= ENVIRONMENT ================= -->
+        <!-- Outside Sky (visible through the window) -->
+        <a-sky src="#sky-tex"></a-sky>
+
+        <!-- Room Enclosure (10x10 meters, Floor at y=0) -->
+        <!-- Floor -->
+        <a-plane position="0 0 0" rotation="-90 0 0" width="10" height="10" src="#carpet-tex" repeat="10 10"></a-plane>
+        <!-- Ceiling -->
+        <a-plane position="0 4 0" rotation="90 0 0" width="10" height="10" src="#cloud-tex" repeat="3 3"></a-plane>
+        
+        <!-- Solid Walls (East, West, South) -->
+        <a-plane position="5 2 0" rotation="0 -90 0" width="10" height="4" color="#ADD8E6" material="roughness: 0.8"></a-plane>
+        <a-plane position="-5 2 0" rotation="0 90 0" width="10" height="4" color="#ADD8E6" material="roughness: 0.8"></a-plane>
+        <a-plane position="0 2 5" rotation="0 180 0" width="10" height="4" color="#ADD8E6" material="roughness: 0.8"></a-plane>
+
+        <!-- North Wall with a large Window cut-out -->
+        <a-entity position="0 0 -5">
+            <a-plane position="-3.25 2 0" width="3.5" height="4" color="#ADD8E6"></a-plane>
+            <a-plane position="3.25 2 0" width="3.5" height="4" color="#ADD8E6"></a-plane>
+            <a-plane position="0 3.5 0" width="3" height="1" color="#ADD8E6"></a-plane>
+            <a-plane position="0 0.5 0" width="3" height="1" color="#ADD8E6"></a-plane>
+            
+            <!-- Window Frame -->
+            <a-box position="0 1 0" width="3.2" height="0.1" depth="0.2" color="#FFFFFF"></a-box>
+            <a-box position="0 3 0" width="3.2" height="0.1" depth="0.2" color="#FFFFFF"></a-box>
+            <a-box position="-1.5 2 0" width="0.1" height="2" depth="0.2" color="#FFFFFF"></a-box>
+            <a-box position="1.5 2 0" width="0.1" height="2" depth="0.2" color="#FFFFFF"></a-box>
+        </a-entity>
+
+        <!-- Play Mat & Toy Shelf -->
+        <a-circle position="1 0.01 1" rotation="-90 0 0" radius="2" color="#FFDAB9"></a-circle>
+        <a-box position="-4.8 1 0" width="0.4" height="0.1" depth="4" color="#D2B48C"></a-box>
+
+        <!-- ================= LIGHTING ================= -->
+        <!-- Sweet bright ambient light -->
+        <a-light type="ambient" color="#fff9e6" intensity="0.65"></a-light>
+        <!-- Directional light acting as sunlight through the window -->
+        <a-light type="directional" color="#ffebb0" intensity="0.5" position="0 3 -4"></a-light>
+        <!-- Warm point lights to eliminate harsh shadows and brighten corners -->
+        <a-light type="point" color="#ffb6c1" intensity="0.4" position="-4 3 4"></a-light>
+        <a-light type="point" color="#ffe4b5" intensity="0.4" position="4 3 4"></a-light>
+
+
+        <!-- ================= TOYS ================= -->
+        
+        <!-- 1. Building Blocks (Stack of 4) -->
+        <a-box class="interactable" grabbable color="#FF0000" width="0.3" height="0.3" depth="0.3" position="1 0.15 1"
+               event-set__enter="_event: mouseenter; scale: 1.1 1.1 1.1" event-set__leave="_event: mouseleave; scale: 1 1 1"></a-box>
+        
+        <a-box class="interactable" grabbable color="#00FF00" width="0.3" height="0.3" depth="0.3" position="1 0.45 1"
+               event-set__enter="_event: mouseenter; scale: 1.1 1.1 1.1" event-set__leave="_event: mouseleave; scale: 1 1 1"></a-box>
+        
+        <a-box class="interactable" grabbable color="#FFFF00" width="0.3" height="0.3" depth="0.3" position="1 0.75 1"
+               event-set__enter="_event: mouseenter; scale: 1.1 1.1 1.1" event-set__leave="_event: mouseleave; scale: 1 1 1"></a-box>
+
+        <!-- Animated Block (Spins around Y axis infinitely) -->
+        <a-box class="interactable" grabbable color="#0000FF" width="0.3" height="0.3" depth="0.3" position="1 1.05 1"
+               animation="property: rotation; to: 0 360 0; loop: true; dur: 4000; easing: linear"
+               event-set__enter="_event: mouseenter; scale: 1.1 1.1 1.1" event-set__leave="_event: mouseleave; scale: 1 1 1"></a-box>
+
+
+        <!-- 2. Teddy Bear (On Shelf) -->
+        <a-entity class="interactable" grabbable position="-4.7 1.2 -1"
+                  event-set__enter="_event: mouseenter; scale: 1.1 1.1 1.1" event-set__leave="_event: mouseleave; scale: 1 1 1">
+            <a-sphere color="#8B4513" radius="0.2" position="0 0.2 0"></a-sphere> <!-- Body -->
+            <a-sphere color="#8B4513" radius="0.15" position="0 0.45 0"></a-sphere> <!-- Head -->
+            <a-sphere color="#8B4513" radius="0.06" position="-0.12 0.55 0"></a-sphere> <!-- Left Ear -->
+            <a-sphere color="#8B4513" radius="0.06" position="0.12 0.55 0"></a-sphere> <!-- Right Ear -->
+            <a-cylinder color="#8B4513" radius="0.05" height="0.15" position="-0.15 0.2 0" rotation="0 0 45"></a-cylinder> <!-- L Arm -->
+            <a-cylinder color="#8B4513" radius="0.05" height="0.15" position="0.15 0.2 0" rotation="0 0 -45"></a-cylinder> <!-- R Arm -->
+            <a-cylinder color="#8B4513" radius="0.06" height="0.15" position="-0.1 0.05 0.1" rotation="45 0 0"></a-cylinder> <!-- L Leg -->
+            <a-cylinder color="#8B4513" radius="0.06" height="0.15" position="0.1 0.05 0.1" rotation="45 0 0"></a-cylinder> <!-- R Leg -->
+        </a-entity>
+
+
+        <!-- 3. Bouncing Ball (On Play Mat) - Bobs gently up and down -->
+        <a-entity class="interactable" grabbable position="2 0 1.5"
+                  event-set__enter="_event: mouseenter; scale: 1.1 1.1 1.1" event-set__leave="_event: mouseleave; scale: 1 1 1">
+            <!-- Animation is on a child entity to prevent physics/grab tearing -->
+            <a-sphere color="#FF1493" radius="0.2" position="0 0.2 0"
+                      animation="property: position; dir: alternate; to: 0 1.2 0; loop: true; dur: 900; easing: easeInOutSine"></a-sphere>
+        </a-entity>
+
+
+        <!-- 4. Spinning Top (On Shelf) -->
+        <a-entity class="interactable" grabbable position="-4.7 1.15 0"
+                  event-set__enter="_event: mouseenter; scale: 1.1 1.1 1.1" event-set__leave="_event: mouseleave; scale: 1 1 1">
+            <!-- Animation on child entity -->
+            <a-entity animation="property: rotation; to: 0 360 0; loop: true; dur: 1200; easing: linear">
+                <a-cone color="#FF6347" radius-bottom="0.15" radius-top="0" height="0.2" position="0 0.1 0"></a-cone>
+                <a-cylinder color="#1E90FF" radius="0.02" height="0.3" position="0 0.15 0"></a-cylinder>
+            </a-entity>
+        </a-entity>
+
+
+        <!-- 5. Toy Car (On Shelf) -->
+        <a-entity class="interactable" grabbable position="-4.7 1.1 1"
+                  event-set__enter="_event: mouseenter; scale: 1.1 1.1 1.1" event-set__leave="_event: mouseleave; scale: 1 1 1">
+            <a-box color="#FF4500" width="0.4" height="0.15" depth="0.2" position="0 0.075 0"></a-box>
+            <a-box color="#FFD700" width="0.2" height="0.1" depth="0.18" position="-0.05 0.2 0"></a-box>
+            <!-- Wheels -->
+            <a-cylinder color="#333333" radius="0.06" height="0.05" rotation="90 0 0" position="-0.12 0.06 0.12"></a-cylinder>
+            <a-cylinder color="#333333" radius="0.06" height="0.05" rotation="90 0 0" position="0.12 0.06 0.12"></a-cylinder>
+            <a-cylinder color="#333333" radius="0.06" height="0.05" rotation="90 0 0" position="-0.12 0.06 -0.12"></a-cylinder>
+            <a-cylinder color="#333333" radius="0.06" height="0.05" rotation="90 0 0" position="0.12 0.06 -0.12"></a-cylinder>
+        </a-entity>
+
+
+        <!-- 6. Small Plush Toy (On Play Mat) -->
+        <a-entity class="interactable" grabbable position="0.5 0.15 2"
+                  event-set__enter="_event: mouseenter; scale: 1.1 1.1 1.1" event-set__leave="_event: mouseleave; scale: 1 1 1">
+            <a-sphere color="#9370DB" radius="0.15" position="0 0.15 0"></a-sphere>
+            <!-- Limbs -->
+            <a-cylinder color="#9370DB" radius="0.03" height="0.15" position="-0.1 0.05 0" rotation="0 0 30"></a-cylinder>
+            <a-cylinder color="#9370DB" radius="0.03" height="0.15" position="0.1 0.05 0" rotation="0 0 -30"></a-cylinder>
+            <a-cylinder color="#9370DB" radius="0.03" height="0.15" position="0 0.05 0.1" rotation="30 0 0"></a-cylinder>
+            <a-cylinder color="#9370DB" radius="0.03" height="0.15" position="0 0.05 -0.1" rotation="-30 0 0"></a-cylinder>
+        </a-entity>
+
+
+        <!-- ================= HANGING MOBILE ================= -->
+        <!-- Cinematic, infinitely rotating ceiling mobile -->
+        <a-entity position="0 3.8 0" animation="property: rotation; to: 0 360 0; loop: true; dur: 12000; easing: linear">
+            <!-- Crossbars -->
+            <a-cylinder color="#D2B48C" radius="0.02" height="1.5" rotation="0 0 90" position="0 -0.5 0"></a-cylinder>
+            <a-cylinder color="#D2B48C" radius="0.02" height="1.5" rotation="90 0 0" position="0 -0.5 0"></a-cylinder>
+            
+            <!-- Hanging Element 1 -->
+            <a-cylinder color="#ffffff" radius="0.005" height="0.5" position="-0.7 -0.75 0"></a-cylinder>
+            <a-octahedron color="#FFD700" radius="0.1" position="-0.7 -1 0" 
+                          animation="property: rotation; to: 0 360 0; loop: true; dur: 4000; easing: linear"></a-octahedron>
+            
+            <!-- Hanging Element 2 -->
+            <a-cylinder color="#ffffff" radius="0.005" height="0.6" position="0.7 -0.8 0"></a-cylinder>
+            <a-tetrahedron color="#00CED1" radius="0.1" position="0.7 -1.1 0" 
+                           animation="property: rotation; to: 360 0 0; loop: true; dur: 5000; easing: linear"></a-tetrahedron>
+            
+            <!-- Hanging Element 3 -->
+            <a-cylinder color="#ffffff" radius="0.005" height="0.4" position="0 -0.7 0.7"></a-cylinder>
+            <a-sphere color="#FF69B4" radius="0.1" position="0 -0.9 0.7"></a-sphere>
+            
+            <!-- Hanging Element 4 -->
+            <a-cylinder color="#ffffff" radius="0.005" height="0.7" position="0 -0.85 -0.7"></a-cylinder>
+            <a-box color="#32CD32" width="0.15" height="0.15" depth="0.15" position="0 -1.2 -0.7" 
+                   animation="property: rotation; to: 360 360 0; loop: true; dur: 6000; easing: linear"></a-box>
+        </a-entity>
+
+
+        <!-- ================= CAMERA RIG & CONTROLS ================= -->
+        <a-entity id="rig" position="0 0 0">
+            <!-- Camera mapped to real-world VR height with look-controls and wasd-controls -->
+            <a-camera position="0 1.6 0" wasd-controls="enabled: true" look-controls="enabled: true"></a-camera>
+            
+            <!-- Left Hand Controls (Raycaster filters specifically for toys) -->
+            <a-entity laser-controls="hand: left" oculus-touch-controls="hand: left" 
+                      raycaster="objects: .interactable; far: 10; showLine: true"></a-entity>
+            
+            <!-- Right Hand Controls -->
+            <a-entity laser-controls="hand: right" oculus-touch-controls="hand: right" 
+                      raycaster="objects: .interactable; far: 10; showLine: true"></a-entity>
+        </a-entity>
+
+    </a-scene>
+</body>
+</html>
